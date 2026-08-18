@@ -34,7 +34,9 @@ use NicolasKion\SDE\Support\JSONL;
 use NicolasKion\SDE\Support\UniverseHelpers;
 use Throwable;
 
+use function array_chunk;
 use function array_flip;
+use function array_keys;
 use function collect;
 use function Laravel\Prompts\spin;
 
@@ -115,6 +117,17 @@ use function Laravel\Prompts\spin;
  */
 class SeedUniverseCommand extends BaseSeedCommand
 {
+    /**
+     * Celestial group ids, as used by the `celestials` table.
+     */
+    protected const int STAR_GROUP_ID = 6;
+
+    protected const int PLANET_GROUP_ID = 7;
+
+    protected const int MOON_GROUP_ID = 8;
+
+    protected const int ASTEROID_BELT_GROUP_ID = 9;
+
     protected $signature = 'sde:seed:universe';
 
     /**
@@ -142,7 +155,7 @@ class SeedUniverseCommand extends BaseSeedCommand
         $planetsLookup = $this->seedPlanets($solarsystemsLookup);
         $this->logMemoryUsage('Planets Complete');
 
-        $moonsLookup = $this->seedMoons($solarsystemsLookup, $planetsLookup);
+        $moonCount = $this->seedMoons($solarsystemsLookup, $planetsLookup);
         $this->logMemoryUsage('Moons Complete');
 
         $beltCount = $this->seedAsteroidBelts($solarsystemsLookup, $planetsLookup);
@@ -154,16 +167,16 @@ class SeedUniverseCommand extends BaseSeedCommand
         [$operationCount, $operationServiceCount] = $this->seedStationOperations();
         $this->logMemoryUsage('Station Operations Complete');
 
-        $stationCount = $this->seedStations($solarsystemsLookup, $planetsLookup, $moonsLookup);
+        $stationCount = $this->seedStations($solarsystemsLookup);
         $this->logMemoryUsage('Stations Complete');
 
         [$stargateCount, $connectionCount] = $this->seedStargatesAndConnections($solarsystemsLookup);
         $this->logMemoryUsage('Stargates Complete');
 
         $totalRecords = $regionCount + $constellationCount + count($solarsystemsLookup) +
-                        $starCount + count($planetsLookup) + count($moonsLookup) +
-                        $beltCount + $serviceCount + $operationCount + $operationServiceCount +
-                        $stationCount + $stargateCount + $connectionCount;
+            $starCount + count($planetsLookup) + $moonCount +
+            $beltCount + $serviceCount + $operationCount + $operationServiceCount +
+            $stationCount + $stargateCount + $connectionCount;
 
         $this->displayMemoryStats($totalRecords);
 
@@ -356,7 +369,7 @@ class SeedUniverseCommand extends BaseSeedCommand
             'region_id' => $sys['regionID'],
             'name' => $starName,
             'type_id' => $dto->typeId,
-            'group_id' => 6, // Star group
+            'group_id' => self::STAR_GROUP_ID,
             'parent_id' => null,
             'created_at' => now(),
             'updated_at' => now(),
@@ -364,10 +377,14 @@ class SeedUniverseCommand extends BaseSeedCommand
     }
 
     /**
-     * Seed planets and build lookup map for moons and stations
+     * Seed planets and build lookup map for moons, belts and stations
+     *
+     * The lookup is a flat map of planet id to celestial index. PHP stores an
+     * int-keyed array of ints far more compactly than an array of small
+     * associative arrays, which matters at this scale.
      *
      * @param  array<int, array{constellationID: int, regionID: int, name: string}>  $solarsystemsLookup
-     * @return array<int, array{celestialIndex: int}>
+     * @return array<int, int>
      */
     protected function seedPlanets(array $solarsystemsLookup): array
     {
@@ -392,7 +409,7 @@ class SeedUniverseCommand extends BaseSeedCommand
      * Transform planet data for database insertion
      *
      * @param  array<int, array{constellationID: int, regionID: int, name: string}>  $solarsystemsLookup
-     * @param  array<int, array{celestialIndex: int}>  $planetsLookup
+     * @param  array<int, int>  $planetsLookup
      * @return array{id: int, solarsystem_id: int, constellation_id: int, region_id: int, name: string, type_id: int, group_id: int, parent_id: null, created_at: CarbonInterface, updated_at: CarbonInterface}|null
      */
     private function transformPlanet(PlanetDto $dto, array $solarsystemsLookup, array &$planetsLookup): ?array
@@ -404,9 +421,7 @@ class SeedUniverseCommand extends BaseSeedCommand
         $sys = $solarsystemsLookup[$dto->solarSystemId];
         $planetName = UniverseHelpers::generatePlanetName($sys['name'], $dto->celestialIndex);
 
-        $planetsLookup[$dto->id] = [
-            'celestialIndex' => $dto->celestialIndex,
-        ];
+        $planetsLookup[$dto->id] = $dto->celestialIndex;
 
         return [
             'id' => $dto->id,
@@ -415,7 +430,7 @@ class SeedUniverseCommand extends BaseSeedCommand
             'region_id' => $sys['regionID'],
             'name' => $planetName,
             'type_id' => $dto->typeId,
-            'group_id' => 7, // Planet group
+            'group_id' => self::PLANET_GROUP_ID,
             'parent_id' => null,
             'created_at' => now(),
             'updated_at' => now(),
@@ -423,55 +438,47 @@ class SeedUniverseCommand extends BaseSeedCommand
     }
 
     /**
-     * Seed moons and build lookup map for stations
+     * Seed moons
+     *
+     * Moons are by far the most numerous celestial in New Eden, so nothing
+     * about them is kept in memory. Stations that orbit a moon read the name
+     * back out of the database instead; see loadStationOrbitNames().
      *
      * @param  array<int, array{constellationID: int, regionID: int, name: string}>  $solarsystemsLookup
-     * @param  array<int, array{celestialIndex: int}>  $planetsLookup
-     * @return array<int, array{orbitID: int, orbitIndex: int}>
+     * @param  array<int, int>  $planetsLookup
+     * @return int Number of moons seeded
      */
-    protected function seedMoons(array $solarsystemsLookup, array $planetsLookup): array
+    protected function seedMoons(array $solarsystemsLookup, array $planetsLookup): int
     {
         $celestialClass = ClassResolver::celestial();
-        $moonsLookup = [];
 
-        $this->streamUpsert(
+        return $this->streamUpsert(
             $this->modelQuery($celestialClass),
             JSONL::lazy(Storage::path('sde/mapMoons.jsonl'), MoonDto::class),
-            function (MoonDto $moon) use ($solarsystemsLookup, $planetsLookup, &$moonsLookup) {
-                return $this->transformMoon($moon, $solarsystemsLookup, $planetsLookup, $moonsLookup);
-            },
+            fn (MoonDto $moon) => $this->transformMoon($moon, $solarsystemsLookup, $planetsLookup),
             ['id'],
             ['solarsystem_id', 'constellation_id', 'region_id', 'name', 'type_id', 'group_id', 'parent_id', 'updated_at'],
             'Seeding Moons'
         );
-
-        return $moonsLookup;
     }
 
     /**
      * Transform moon data for database insertion
      *
      * @param  array<int, array{constellationID: int, regionID: int, name: string}>  $solarsystemsLookup
-     * @param  array<int, array{celestialIndex: int}>  $planetsLookup
-     * @param  array<int, array{orbitID: int, orbitIndex: int}>  $moonsLookup
+     * @param  array<int, int>  $planetsLookup
      * @return array{id: int, solarsystem_id: int, constellation_id: int, region_id: int, name: string, type_id: int, group_id: int, parent_id: int, created_at: CarbonInterface, updated_at: CarbonInterface}|null
      */
-    private function transformMoon(MoonDto $dto, array $solarsystemsLookup, array $planetsLookup, array &$moonsLookup): ?array
+    private function transformMoon(MoonDto $dto, array $solarsystemsLookup, array $planetsLookup): ?array
     {
         if (! isset($solarsystemsLookup[$dto->solarSystemId]) || ! isset($planetsLookup[$dto->orbitId])) {
             return null;
         }
 
         $sys = $solarsystemsLookup[$dto->solarSystemId];
-        $planet = $planetsLookup[$dto->orbitId];
 
-        $planetName = UniverseHelpers::generatePlanetName($sys['name'], $planet['celestialIndex']);
+        $planetName = UniverseHelpers::generatePlanetName($sys['name'], $planetsLookup[$dto->orbitId]);
         $moonName = UniverseHelpers::generateMoonName($planetName, $dto->orbitIndex);
-
-        $moonsLookup[$dto->id] = [
-            'orbitID' => $dto->orbitId,
-            'orbitIndex' => $dto->orbitIndex,
-        ];
 
         return [
             'id' => $dto->id,
@@ -480,7 +487,7 @@ class SeedUniverseCommand extends BaseSeedCommand
             'region_id' => $sys['regionID'],
             'name' => $moonName,
             'type_id' => $dto->typeId,
-            'group_id' => 8, // Moon group
+            'group_id' => self::MOON_GROUP_ID,
             'parent_id' => $dto->orbitId,
             'created_at' => now(),
             'updated_at' => now(),
@@ -491,7 +498,7 @@ class SeedUniverseCommand extends BaseSeedCommand
      * Seed asteroid belts
      *
      * @param  array<int, array{constellationID: int, regionID: int, name: string}>  $solarsystemsLookup
-     * @param  array<int, array{celestialIndex: int}>  $planetsLookup
+     * @param  array<int, int>  $planetsLookup
      * @return int Number of asteroid belts seeded
      */
     protected function seedAsteroidBelts(array $solarsystemsLookup, array $planetsLookup): int
@@ -512,7 +519,7 @@ class SeedUniverseCommand extends BaseSeedCommand
      * Transform asteroid belt data for database insertion
      *
      * @param  array<int, array{constellationID: int, regionID: int, name: string}>  $solarsystemsLookup
-     * @param  array<int, array{celestialIndex: int}>  $planetsLookup
+     * @param  array<int, int>  $planetsLookup
      * @return array{id: int, solarsystem_id: int, constellation_id: int, region_id: int, name: string, type_id: null, group_id: int, parent_id: int, created_at: CarbonInterface, updated_at: CarbonInterface}|null
      */
     private function transformAsteroidBelt(AsteroidBeltDto $dto, array $solarsystemsLookup, array $planetsLookup): ?array
@@ -522,9 +529,8 @@ class SeedUniverseCommand extends BaseSeedCommand
         }
 
         $sys = $solarsystemsLookup[$dto->solarSystemId];
-        $planet = $planetsLookup[$dto->orbitId];
 
-        $planetName = UniverseHelpers::generatePlanetName($sys['name'], $planet['celestialIndex']);
+        $planetName = UniverseHelpers::generatePlanetName($sys['name'], $planetsLookup[$dto->orbitId]);
         $beltName = UniverseHelpers::generateAsteroidBeltName($planetName, $dto->orbitIndex);
 
         return [
@@ -534,7 +540,7 @@ class SeedUniverseCommand extends BaseSeedCommand
             'region_id' => $sys['regionID'],
             'name' => $beltName,
             'type_id' => null,
-            'group_id' => 9, // Asteroid Belt group
+            'group_id' => self::ASTEROID_BELT_GROUP_ID,
             'parent_id' => $dto->orbitId,
             'created_at' => now(),
             'updated_at' => now(),
@@ -616,11 +622,9 @@ class SeedUniverseCommand extends BaseSeedCommand
      * Seed NPC stations
      *
      * @param  array<int, array{constellationID: int, regionID: int, name: string}>  $solarsystemsLookup
-     * @param  array<int, array{celestialIndex: int}>  $planetsLookup
-     * @param  array<int, array{orbitID: int, orbitIndex: int}>  $moonsLookup
      * @return int Number of stations seeded
      */
-    protected function seedStations(array $solarsystemsLookup, array $planetsLookup, array $moonsLookup): int
+    protected function seedStations(array $solarsystemsLookup): int
     {
         $stationClass = ClassResolver::station();
 
@@ -636,10 +640,12 @@ class SeedUniverseCommand extends BaseSeedCommand
             $operationNames->put($operation->id, $operation->operationName);
         }
 
+        $orbitNames = $this->loadStationOrbitNames();
+
         return $this->streamUpsert(
             $this->modelQuery($stationClass),
             JSONL::lazy(Storage::path('sde/npcStations.jsonl'), StationDto::class),
-            fn (StationDto $station) => $this->transformStation($station, $solarsystemsLookup, $planetsLookup, $moonsLookup, $corporationNames, $operationNames),
+            fn (StationDto $station) => $this->transformStation($station, $solarsystemsLookup, $orbitNames, $corporationNames, $operationNames),
             ['id'],
             ['solarsystem_id', 'constellation_id', 'region_id', 'name', 'type_id', 'parent_id', 'operation_id', 'owner_id', 'updated_at'],
             'Seeding Stations'
@@ -647,11 +653,49 @@ class SeedUniverseCommand extends BaseSeedCommand
     }
 
     /**
+     * Resolve the names of the bodies that stations orbit.
+     *
+     * Those names were already computed and written when planets and moons
+     * were seeded, so the few thousand a station actually references are read
+     * back out of the database. Holding a lookup for every moon in New Eden
+     * in memory instead costs well over a hundred megabytes.
+     *
+     * @return array<int, string>
+     */
+    private function loadStationOrbitNames(): array
+    {
+        $orbitIds = [];
+
+        foreach (JSONL::lazy(Storage::path('sde/npcStations.jsonl'), StationDto::class) as $station) {
+            $orbitIds[$station->orbitId] = true;
+        }
+
+        if ($orbitIds === []) {
+            return [];
+        }
+
+        $celestialClass = ClassResolver::celestial();
+        $names = [];
+
+        foreach (array_chunk(array_keys($orbitIds), self::UPSERT_CHUNK_SIZE) as $chunk) {
+            $rows = $this->modelQuery($celestialClass)
+                ->whereIn('id', $chunk)
+                ->whereIn('group_id', [self::PLANET_GROUP_ID, self::MOON_GROUP_ID])
+                ->pluck('name', 'id');
+
+            foreach ($rows as $id => $name) {
+                $names[(int) $id] = (string) $name;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
      * Transform station data for database insertion
      *
      * @param  array<int, array{constellationID: int, regionID: int, name: string}>  $solarsystemsLookup
-     * @param  array<int, array{celestialIndex: int}>  $planetsLookup
-     * @param  array<int, array{orbitID: int, orbitIndex: int}>  $moonsLookup
+     * @param  array<int, string>  $orbitNames
      * @param  Collection<int, string>  $corporationNames
      * @param  Collection<int, string>  $operationNames
      * @return array{id: int, solarsystem_id: int, constellation_id: int, region_id: int, name: string, type_id: int, parent_id: int|null, operation_id: int|null, owner_id: int, created_at: CarbonInterface, updated_at: CarbonInterface}|null
@@ -659,8 +703,7 @@ class SeedUniverseCommand extends BaseSeedCommand
     private function transformStation(
         StationDto $dto,
         array $solarsystemsLookup,
-        array $planetsLookup,
-        array $moonsLookup,
+        array $orbitNames,
         Collection $corporationNames,
         Collection $operationNames
     ): ?array {
@@ -670,23 +713,10 @@ class SeedUniverseCommand extends BaseSeedCommand
 
         $sys = $solarsystemsLookup[$dto->solarSystemId];
 
-        $orbitName = '';
-        $parentId = null;
-
-        if (isset($planetsLookup[$dto->orbitId])) {
-            $planet = $planetsLookup[$dto->orbitId];
-            $orbitName = UniverseHelpers::generatePlanetName($sys['name'], $planet['celestialIndex']);
-            $parentId = $dto->orbitId;
-        } elseif (isset($moonsLookup[$dto->orbitId])) {
-            $moon = $moonsLookup[$dto->orbitId];
-            // Need planet for moon name
-            if (isset($planetsLookup[$moon['orbitID']])) {
-                $planet = $planetsLookup[$moon['orbitID']];
-                $planetName = UniverseHelpers::generatePlanetName($sys['name'], $planet['celestialIndex']);
-                $orbitName = UniverseHelpers::generateMoonName($planetName, $moon['orbitIndex']);
-                $parentId = $dto->orbitId;
-            }
-        }
+        // Only planets and moons name a station; anything else leaves the
+        // orbit unnamed and the station parentless, as before.
+        $orbitName = $orbitNames[$dto->orbitId] ?? '';
+        $parentId = isset($orbitNames[$dto->orbitId]) ? $dto->orbitId : null;
 
         $corporationName = $corporationNames->get($dto->ownerId) ?? 'Unknown Corporation';
 
