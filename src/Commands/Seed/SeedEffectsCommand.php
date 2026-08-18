@@ -9,13 +9,52 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use NicolasKion\SDE\ClassResolver;
 use NicolasKion\SDE\Data\Dto\EffectDto;
+use NicolasKion\SDE\Models\Effect;
+use NicolasKion\SDE\Models\EffectModifier;
 use NicolasKion\SDE\Support\JSONL;
+
+use function array_chunk;
+use function array_column;
+use function count;
 
 use function Laravel\Prompts\spin;
 
 class SeedEffectsCommand extends BaseSeedCommand
 {
     protected const string DOGMA_EFFECTS_FILE = 'sde/dogmaEffects.jsonl';
+
+    /**
+     * Modifiers are written with a plain insert rather than an upsert, so the
+     * placeholder budget is spent on ten columns per row.
+     */
+    protected const int MODIFIER_INSERT_CHUNK_SIZE = 500;
+
+    /**
+     * @var list<string>
+     */
+    protected const array EFFECT_UPDATE_COLUMNS = [
+        'name',
+        'description',
+        'icon_id',
+        'published',
+        'is_assistance',
+        'is_offensive',
+        'is_warp_safe',
+        'discharge_attribute_id',
+        'duration_attribute_id',
+        'falloff_attribute_id',
+        'range_attribute_id',
+        'tracking_speed_attribute_id',
+        'propulsion_chance',
+        'electronic_chance',
+        'effect_category',
+        'disallow_auto_repeat',
+        'display_name',
+        'range_chance',
+        'fitting_usage_chance_attribute_id',
+        'resistance_attribute_id',
+        'updated_at',
+    ];
 
     protected $signature = 'sde:seed:effects';
 
@@ -94,21 +133,7 @@ class SeedEffectsCommand extends BaseSeedCommand
 
             // Flush buffers when chunk size is reached
             if (count($effectsBuffer) >= self::UPSERT_CHUNK_SIZE) {
-                DB::transaction(function () use ($effectModel, $effectModifierModel, &$effectsBuffer, &$modifiersBuffer) {
-                    $effectModel::query()->upsert(
-                        $effectsBuffer,
-                        ['id'],
-                        ['name', 'description', 'icon_id', 'published', 'is_assistance', 'is_offensive', 'is_warp_safe', 'discharge_attribute_id', 'duration_attribute_id', 'falloff_attribute_id', 'range_attribute_id', 'tracking_speed_attribute_id', 'propulsion_chance', 'electronic_chance', 'effect_category', 'disallow_auto_repeat', 'display_name', 'range_chance', 'fitting_usage_chance_attribute_id', 'resistance_attribute_id', 'updated_at']
-                    );
-
-                    if (! empty($modifiersBuffer)) {
-                        $effectModifierModel::query()->upsert(
-                            $modifiersBuffer,
-                            ['effect_id', 'domain', 'func', 'modified_attribute_id', 'modifying_attribute_id'],
-                            ['operator', 'group_id', 'skill_type_id', 'updated_at']
-                        );
-                    }
-                });
+                $this->flush($effectModel, $effectModifierModel, $effectsBuffer, $modifiersBuffer);
 
                 $effectsBuffer = [];
                 $modifiersBuffer = [];
@@ -116,24 +141,45 @@ class SeedEffectsCommand extends BaseSeedCommand
         }
 
         // Flush remaining effects and modifiers
-        if (! empty($effectsBuffer)) {
-            DB::transaction(function () use ($effectModel, $effectModifierModel, $effectsBuffer, $modifiersBuffer) {
-                $effectModel::query()->upsert(
-                    $effectsBuffer,
-                    ['id'],
-                    ['name', 'description', 'icon_id', 'published', 'is_assistance', 'is_offensive', 'is_warp_safe', 'discharge_attribute_id', 'duration_attribute_id', 'falloff_attribute_id', 'range_attribute_id', 'tracking_speed_attribute_id', 'propulsion_chance', 'electronic_chance', 'effect_category', 'disallow_auto_repeat', 'display_name', 'range_chance', 'fitting_usage_chance_attribute_id', 'resistance_attribute_id', 'updated_at']
-                );
-
-                if (! empty($modifiersBuffer)) {
-                    $effectModifierModel::query()->upsert(
-                        $modifiersBuffer,
-                        ['effect_id', 'domain', 'func', 'modified_attribute_id', 'modifying_attribute_id'],
-                        ['operator', 'group_id', 'skill_type_id', 'updated_at']
-                    );
-                }
-            });
-        }
+        $this->flush($effectModel, $effectModifierModel, $effectsBuffer, $modifiersBuffer);
 
         return $count;
+    }
+
+    /**
+     * Write one batch of effects and their modifiers.
+     *
+     * Effects have a natural primary key and are upserted. Modifiers do not:
+     * rows for the same effect can differ only by `group_id` or
+     * `skill_type_id`, and both are nullable, so no unique index over them
+     * would match reliably on SQLite or Postgres, where NULL never equals
+     * NULL. Instead the modifier set is replaced wholesale for the effects in
+     * this batch, which is idempotent and needs no unique constraint.
+     *
+     * @param  class-string<Effect>  $effectModel
+     * @param  class-string<EffectModifier>  $effectModifierModel
+     * @param  list<array<string, mixed>>  $effectsBuffer
+     * @param  list<array<string, mixed>>  $modifiersBuffer
+     */
+    private function flush(string $effectModel, string $effectModifierModel, array $effectsBuffer, array $modifiersBuffer): void
+    {
+        if ($effectsBuffer === []) {
+            return;
+        }
+
+        DB::transaction(function () use ($effectModel, $effectModifierModel, $effectsBuffer, $modifiersBuffer): void {
+            $effectModel::query()->upsert($effectsBuffer, ['id'], self::EFFECT_UPDATE_COLUMNS);
+
+            // Clear by the effects in this batch, not by the effects that
+            // happen to have modifiers, so an effect that lost all of its
+            // modifiers in a newer build does not keep stale rows.
+            $effectModifierModel::query()
+                ->whereIn('effect_id', array_column($effectsBuffer, 'id'))
+                ->delete();
+
+            foreach (array_chunk($modifiersBuffer, self::MODIFIER_INSERT_CHUNK_SIZE) as $chunk) {
+                $effectModifierModel::query()->insert($chunk);
+            }
+        });
     }
 }
