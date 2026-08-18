@@ -66,16 +66,17 @@ return [
     |
     | The SDE archive is a few hundred megabytes, so the request timeout is
     | generous. Retries only apply to connection failures and 5xx responses.
+    | These are coerced to integers when the client is resolved.
     |
     */
 
-    'timeout' => (int) env('SDE_TIMEOUT', 300),
+    'timeout' => env('SDE_TIMEOUT', 300),
 
-    'connect_timeout' => (int) env('SDE_CONNECT_TIMEOUT', 10),
+    'connect_timeout' => env('SDE_CONNECT_TIMEOUT', 10),
 
     'retry' => [
-        'times' => (int) env('SDE_RETRY_TIMES', 3),
-        'sleep' => (int) env('SDE_RETRY_SLEEP', 1000),
+        'times' => env('SDE_RETRY_TIMES', 3),
+        'sleep' => env('SDE_RETRY_SLEEP', 1000),
     ],
 
     /*

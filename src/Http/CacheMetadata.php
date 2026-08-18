@@ -49,7 +49,10 @@ final readonly class CacheMetadata
     /**
      * Build metadata from a response's headers.
      *
-     * @param  array<string, list<string>|string>  $headers
+     * Laravel types Response::headers() as a plain array, so this accepts one
+     * and normalises defensively rather than forcing a cast at every caller.
+     *
+     * @param  array<array-key, mixed>  $headers
      */
     public static function fromHeaders(array $headers, ?int $buildNumber = null, ?int $now = null): self
     {
@@ -127,7 +130,7 @@ final readonly class CacheMetadata
     }
 
     /**
-     * @param  array<string, list<string>|string>  $headers
+     * @param  array<array-key, mixed>  $headers
      */
     private static function resolveExpiry(array $headers, int $now): ?int
     {
@@ -161,14 +164,14 @@ final readonly class CacheMetadata
     /**
      * Case insensitive header lookup, taking the first value.
      *
-     * @param  array<string, list<string>|string>  $headers
+     * @param  array<array-key, mixed>  $headers
      */
     private static function header(array $headers, string $name): ?string
     {
         $needle = strtolower($name);
 
         foreach ($headers as $key => $value) {
-            if (strtolower($key) !== $needle) {
+            if (! is_string($key) || strtolower($key) !== $needle) {
                 continue;
             }
 

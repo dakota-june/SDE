@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NicolasKion\SDE;
 
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 use NicolasKion\SDE\Commands\DownloadSDECommand;
@@ -35,27 +36,48 @@ class SDEProvider extends ServiceProvider
         // without the config file having to be published first.
         $this->mergeConfigFrom(__DIR__.'/Config/sde.php', 'sde');
 
-        $this->app->singleton(MetadataStore::class, fn (Application $app): MetadataStore => new MetadataStore(
-            path: (string) $app->make('config')->get('sde.cache.file', 'sde/http-cache.json'),
-        ));
+        $this->app->singleton(MetadataStore::class, function (Application $app): MetadataStore {
+            /** @var ConfigRepository $config */
+            $config = $app->make(ConfigRepository::class);
 
-        $this->app->singleton(SDEClient::class, function (Application $app): SDEClient {
-            $config = $app->make('config');
-
-            /** @var array{user_agent?: string|null, app_name?: string|null, contact?: string|null, require_contact?: bool, timeout?: int, connect_timeout?: int, retry?: array{times?: int, sleep?: int}} $sde */
-            $sde = $config->get('sde', []);
-
-            return new SDEClient(
-                configuredUserAgent: $sde['user_agent'] ?? null,
-                appName: $sde['app_name'] ?? null,
-                contact: $sde['contact'] ?? null,
-                requireContact: $sde['require_contact'] ?? true,
-                timeout: $sde['timeout'] ?? 300,
-                connectTimeout: $sde['connect_timeout'] ?? 10,
-                retryTimes: $sde['retry']['times'] ?? 3,
-                retrySleepMilliseconds: $sde['retry']['sleep'] ?? 1000,
+            return new MetadataStore(
+                path: self::stringConfig($config, 'sde.cache.file') ?? 'sde/http-cache.json',
             );
         });
+
+        $this->app->singleton(SDEClient::class, function (Application $app): SDEClient {
+            /** @var ConfigRepository $config */
+            $config = $app->make(ConfigRepository::class);
+
+            return new SDEClient(
+                configuredUserAgent: self::stringConfig($config, 'sde.user_agent'),
+                appName: self::stringConfig($config, 'sde.app_name'),
+                contact: self::stringConfig($config, 'sde.contact'),
+                requireContact: (bool) $config->get('sde.require_contact', true),
+                timeout: self::intConfig($config, 'sde.timeout', 300),
+                connectTimeout: self::intConfig($config, 'sde.connect_timeout', 10),
+                retryTimes: self::intConfig($config, 'sde.retry.times', 3),
+                retrySleepMilliseconds: self::intConfig($config, 'sde.retry.sleep', 1000),
+            );
+        });
+    }
+
+    /**
+     * Config values come from the environment, so they arrive as strings or
+     * not at all. Coerce them here rather than trusting the config file.
+     */
+    private static function intConfig(ConfigRepository $config, string $key, int $default): int
+    {
+        $value = $config->get($key, $default);
+
+        return is_numeric($value) ? (int) $value : $default;
+    }
+
+    private static function stringConfig(ConfigRepository $config, string $key): ?string
+    {
+        $value = $config->get($key);
+
+        return is_string($value) && trim($value) !== '' ? $value : null;
     }
 
     public function boot(): void
