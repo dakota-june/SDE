@@ -11,7 +11,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Storage;
 use NicolasKion\SDE\Exceptions\MissingUserAgentException;
 use NicolasKion\SDE\Http\CacheMetadata;
-use NicolasKion\SDE\Http\MetadataStore;
+use NicolasKion\SDE\Http\MetdataStore;
 use NicolasKion\SDE\Http\SDEClient;
 use ZipArchive;
 
@@ -50,8 +50,8 @@ class DownloadSDECommand extends Command
     protected $description = "Download EVE Online's Static Data Export";
 
     public function handle(
-        SDEClient $client,
-        MetadataStore $store,
+        SDEClient                                 $client,
+        MetdataStore                              $store,
         #[Config('sde.cache.enabled', true)] bool $cacheEnabled,
     ): int {
         $force = (bool) $this->option('force');
@@ -159,7 +159,7 @@ class DownloadSDECommand extends Command
      *
      * @throws ConnectionException|MissingUserAgentException
      */
-    private function resolveBuildNumber(SDEClient $client, MetadataStore $store, ?CacheMetadata $metadata): ?int
+    private function resolveBuildNumber(SDEClient $client, MetdataStore $store, ?CacheMetadata $metadata): ?int
     {
         $response = $client->get(self::SDE_LATEST_URL, $metadata);
 
@@ -238,7 +238,7 @@ class DownloadSDECommand extends Command
      *
      * @throws ConnectionException|MissingUserAgentException
      */
-    private function downloadArchive(SDEClient $client, MetadataStore $store, int $build, ?CacheMetadata $metadata): ?bool
+    private function downloadArchive(SDEClient $client, MetdataStore $store, int $build, ?CacheMetadata $metadata): ?bool
     {
         Storage::makeDirectory('sde');
 
@@ -297,7 +297,7 @@ class DownloadSDECommand extends Command
     /**
      * Have we already unpacked this build?
      */
-    private function isExtracted(MetadataStore $store, ?int $build): bool
+    private function isExtracted(MetdataStore $store, ?int $build): bool
     {
         if ($build === null) {
             return false;

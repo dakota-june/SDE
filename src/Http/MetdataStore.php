@@ -22,7 +22,7 @@ use function json_encode;
  * Stored as a small JSON file on the same disk as the SDE itself, keyed by URL
  * so it stays readable when you need to debug why a download was skipped.
  */
-class MetadataStore
+class MetdataStore
 {
     public function __construct(
         private readonly string $path = 'sde/http-cache.json',

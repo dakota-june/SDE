@@ -25,7 +25,7 @@ use NicolasKion\SDE\Commands\Seed\SeedTypesCommand;
 use NicolasKion\SDE\Commands\Seed\SeedUnitsCommand;
 use NicolasKion\SDE\Commands\Seed\SeedUniverseCommand;
 use NicolasKion\SDE\Commands\SeedCommand;
-use NicolasKion\SDE\Http\MetadataStore;
+use NicolasKion\SDE\Http\MetdataStore;
 use NicolasKion\SDE\Http\SDEClient;
 
 class SDEProvider extends ServiceProvider
@@ -36,11 +36,11 @@ class SDEProvider extends ServiceProvider
         // without the config file having to be published first.
         $this->mergeConfigFrom(__DIR__.'/Config/sde.php', 'sde');
 
-        $this->app->singleton(MetadataStore::class, function (Application $app): MetadataStore {
+        $this->app->singleton(MetdataStore::class, function (Application $app): MetdataStore {
             /** @var ConfigRepository $config */
             $config = $app->make(ConfigRepository::class);
 
-            return new MetadataStore(
+            return new MetdataStore(
                 path: self::stringConfig($config, 'sde.cache.file') ?? 'sde/http-cache.json',
             );
         });
