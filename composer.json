@@ -23,7 +23,7 @@
         "symfony/yaml": "^7.2|^8.0"
     },
     "require-dev": {
-        "laravel/pint": "^1.22.0",
+        "laravel/pint": "^1.30",
         "pestphp/pest": "^4.0",
         "phpstan/phpstan": "^2.1.12",
         "rector/rector": "^2.0.11",

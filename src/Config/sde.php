@@ -31,6 +31,73 @@ use NicolasKion\SDE\Models\TypeAttribute;
 use NicolasKion\SDE\Models\Unit;
 
 return [
+    /*
+    |--------------------------------------------------------------------------
+    | User-Agent
+    |--------------------------------------------------------------------------
+    |
+    | CCP asks every third party application to identify itself, and to include
+    | a way of getting in touch. Requests without one are the first to be rate
+    | limited or blocked, so this package refuses to make an anonymous request.
+    |
+    | Either set a full User-Agent string:
+    |
+    |     SDE_USER_AGENT="MyApp/1.0 (me@example.com; +https://github.com/me/app)"
+    |
+    | or set SDE_CONTACT and let the package build one from your app name.
+    | Either way, "NicolasKion-SDE/<version>" is appended so CCP can see which
+    | library generated the request.
+    |
+    */
+
+    'user_agent' => env('SDE_USER_AGENT'),
+
+    'app_name' => env('SDE_APP_NAME', env('APP_NAME')),
+
+    'contact' => env('SDE_CONTACT'),
+
+    // Reject a User-Agent that carries no email address or URL.
+    'require_contact' => (bool) env('SDE_REQUIRE_CONTACT', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | HTTP
+    |--------------------------------------------------------------------------
+    |
+    | The SDE archive is a few hundred megabytes, so the request timeout is
+    | generous. Retries only apply to connection failures and 5xx responses.
+    |
+    */
+
+    'timeout' => (int) env('SDE_TIMEOUT', 300),
+
+    'connect_timeout' => (int) env('SDE_CONNECT_TIMEOUT', 10),
+
+    'retry' => [
+        'times' => (int) env('SDE_RETRY_TIMES', 3),
+        'sleep' => (int) env('SDE_RETRY_SLEEP', 1000),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Caching
+    |--------------------------------------------------------------------------
+    |
+    | Every static data resource supports ETag and Last-Modified. We remember
+    | those validators between runs and send them back as If-None-Match and
+    | If-Modified-Since, so an unchanged SDE costs a single empty 304 instead
+    | of a full re-download. While the origin's own Cache-Control lifetime has
+    | not expired we skip the request entirely.
+    |
+    | Pass --force to sde:download to ignore all of this.
+    |
+    */
+
+    'cache' => [
+        'enabled' => (bool) env('SDE_CACHE_ENABLED', true),
+        'file' => 'sde/http-cache.json',
+    ],
+
     'models' => [
         'Attribute' => Attribute::class,
         'Category' => Category::class,
