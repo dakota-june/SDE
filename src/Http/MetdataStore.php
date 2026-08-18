@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace NicolasKion\SDE\Http;
 
+use const JSON_PRETTY_PRINT;
+use const JSON_THROW_ON_ERROR;
+
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
 use JsonException;
@@ -12,9 +15,6 @@ use function is_array;
 use function is_string;
 use function json_decode;
 use function json_encode;
-
-use const JSON_PRETTY_PRINT;
-use const JSON_THROW_ON_ERROR;
 
 /**
  * Remembers ETag / Last-Modified / expiry between runs of the command.

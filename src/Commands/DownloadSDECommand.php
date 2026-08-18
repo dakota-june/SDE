@@ -20,12 +20,11 @@ use function is_array;
 use function is_numeric;
 use function is_string;
 use function json_decode;
+use function Laravel\Prompts\spin;
 use function number_format;
 use function preg_split;
 use function sprintf;
 use function trim;
-
-use function Laravel\Prompts\spin;
 
 class DownloadSDECommand extends Command
 {
