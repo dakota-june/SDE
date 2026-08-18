@@ -50,8 +50,8 @@ class DownloadSDECommand extends Command
     protected $description = "Download EVE Online's Static Data Export";
 
     public function handle(
-        SDEClient                                 $client,
-        MetdataStore                              $store,
+        SDEClient $client,
+        MetdataStore $store,
         #[Config('sde.cache.enabled', true)] bool $cacheEnabled,
     ): int {
         $force = (bool) $this->option('force');
