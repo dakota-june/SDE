@@ -13,7 +13,10 @@ class Bloodline extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
+        'id',
         'name',
         'description',
         'race_id',
@@ -30,7 +33,7 @@ class Bloodline extends Model
      */
     public function race(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::race());
+        return $this->belongsTo(ClassResolver::race(), 'race_id');
     }
 
     /**
@@ -38,7 +41,7 @@ class Bloodline extends Model
      */
     public function shipType(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::type());
+        return $this->belongsTo(ClassResolver::type(), 'ship_type_id');
     }
 
     /**
@@ -47,5 +50,22 @@ class Bloodline extends Model
     public function characters(): HasMany
     {
         return $this->hasMany(ClassResolver::character(), 'bloodline_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+            'race_id' => 'integer',
+            'ship_type_id' => 'integer',
+            'willpower' => 'integer',
+            'perception' => 'integer',
+            'charisma' => 'integer',
+            'intelligence' => 'integer',
+            'memory' => 'integer',
+        ];
     }
 }

@@ -13,6 +13,8 @@ class Character extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
         'id',
         'name',
@@ -44,7 +46,7 @@ class Character extends Model
      */
     public function race(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::race());
+        return $this->belongsTo(ClassResolver::race(), 'race_id');
     }
 
     /**
@@ -52,7 +54,7 @@ class Character extends Model
      */
     public function bloodline(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::bloodline());
+        return $this->belongsTo(ClassResolver::bloodline(), 'bloodline_id');
     }
 
     /**
@@ -60,7 +62,7 @@ class Character extends Model
      */
     public function corporation(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::corporation());
+        return $this->belongsTo(ClassResolver::corporation(), 'corporation_id');
     }
 
     /**
@@ -68,7 +70,7 @@ class Character extends Model
      */
     public function faction(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::faction());
+        return $this->belongsTo(ClassResolver::faction(), 'faction_id');
     }
 
     /**
@@ -76,6 +78,23 @@ class Character extends Model
      */
     public function alliance(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::alliance());
+        return $this->belongsTo(ClassResolver::alliance(), 'alliance_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+            'race_id' => 'integer',
+            'bloodline_id' => 'integer',
+            'corporation_id' => 'integer',
+            'faction_id' => 'integer',
+            'alliance_id' => 'integer',
+            'security_status' => 'float',
+            'birthday' => 'datetime',
+        ];
     }
 }

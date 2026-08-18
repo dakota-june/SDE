@@ -6,11 +6,14 @@ namespace NicolasKion\SDE\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use NicolasKion\SDE\ClassResolver;
 
 class Service extends Model
 {
     public $incrementing = false;
+
+    protected $keyType = 'int';
 
     protected $fillable = [
         'id',
@@ -28,5 +31,23 @@ class Service extends Model
             'service_id',
             'station_operation_id'
         );
+    }
+
+    /**
+     * @return HasMany<OperationService,$this>
+     */
+    public function operationServices(): HasMany
+    {
+        return $this->hasMany(ClassResolver::operationService(), 'service_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+        ];
     }
 }

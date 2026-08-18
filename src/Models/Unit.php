@@ -12,6 +12,8 @@ class Unit extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
         'id',
         'name',
@@ -20,10 +22,20 @@ class Unit extends Model
     ];
 
     /**
-     * @return HasMany<Attribute, $this>
+     * @return HasMany<Attribute,$this>
      */
     public function attributes(): HasMany
     {
         return $this->hasMany(ClassResolver::attribute(), 'unit_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+        ];
     }
 }

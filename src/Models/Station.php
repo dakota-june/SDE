@@ -12,6 +12,8 @@ class Station extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
         'id',
         'name',
@@ -20,7 +22,6 @@ class Station extends Model
         'region_id',
         'parent_id',
         'type_id',
-        'group_id',
         'operation_id',
         'owner_id',
     ];
@@ -30,7 +31,7 @@ class Station extends Model
      */
     public function solarsystem(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::solarsystem());
+        return $this->belongsTo(ClassResolver::solarsystem(), 'solarsystem_id');
     }
 
     /**
@@ -38,31 +39,7 @@ class Station extends Model
      */
     public function constellation(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::constellation());
-    }
-
-    /**
-     * @return BelongsTo<Celestial,$this>
-     */
-    public function parent(): BelongsTo
-    {
-        return $this->belongsTo(ClassResolver::celestial());
-    }
-
-    /**
-     * @return BelongsTo<Type,$this>
-     */
-    public function type(): BelongsTo
-    {
-        return $this->belongsTo(ClassResolver::type());
-    }
-
-    /**
-     * @return BelongsTo<Group,$this>
-     */
-    public function group(): BelongsTo
-    {
-        return $this->belongsTo(ClassResolver::group());
+        return $this->belongsTo(ClassResolver::constellation(), 'constellation_id');
     }
 
     /**
@@ -70,7 +47,23 @@ class Station extends Model
      */
     public function region(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::region());
+        return $this->belongsTo(ClassResolver::region(), 'region_id');
+    }
+
+    /**
+     * @return BelongsTo<Celestial,$this>
+     */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(ClassResolver::celestial(), 'parent_id');
+    }
+
+    /**
+     * @return BelongsTo<Type,$this>
+     */
+    public function type(): BelongsTo
+    {
+        return $this->belongsTo(ClassResolver::type(), 'type_id');
     }
 
     /**
@@ -87,5 +80,22 @@ class Station extends Model
     public function owner(): BelongsTo
     {
         return $this->belongsTo(ClassResolver::corporation(), 'owner_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+            'solarsystem_id' => 'integer',
+            'constellation_id' => 'integer',
+            'region_id' => 'integer',
+            'parent_id' => 'integer',
+            'type_id' => 'integer',
+            'operation_id' => 'integer',
+            'owner_id' => 'integer',
+        ];
     }
 }

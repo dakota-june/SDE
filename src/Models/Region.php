@@ -12,6 +12,8 @@ class Region extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
         'id',
         'name',
@@ -48,5 +50,23 @@ class Region extends Model
     public function stations(): HasMany
     {
         return $this->hasMany(ClassResolver::station(), 'region_id');
+    }
+
+    /**
+     * @return HasMany<Stargate,$this>
+     */
+    public function stargates(): HasMany
+    {
+        return $this->hasMany(ClassResolver::stargate(), 'region_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+        ];
     }
 }

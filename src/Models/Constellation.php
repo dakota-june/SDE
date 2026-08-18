@@ -13,6 +13,8 @@ class Constellation extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
         'id',
         'name',
@@ -25,7 +27,7 @@ class Constellation extends Model
      */
     public function region(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::region());
+        return $this->belongsTo(ClassResolver::region(), 'region_id');
     }
 
     /**
@@ -50,5 +52,24 @@ class Constellation extends Model
     public function celestials(): HasMany
     {
         return $this->hasMany(ClassResolver::celestial(), 'constellation_id');
+    }
+
+    /**
+     * @return HasMany<Stargate,$this>
+     */
+    public function stargates(): HasMany
+    {
+        return $this->hasMany(ClassResolver::stargate(), 'constellation_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+            'region_id' => 'integer',
+        ];
     }
 }

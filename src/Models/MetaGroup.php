@@ -13,6 +13,8 @@ class MetaGroup extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
         'id',
         'name',
@@ -34,6 +36,17 @@ class MetaGroup extends Model
      */
     public function icon(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::icon());
+        return $this->belongsTo(ClassResolver::icon(), 'icon_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+            'icon_id' => 'integer',
+        ];
     }
 }

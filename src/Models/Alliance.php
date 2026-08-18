@@ -13,6 +13,8 @@ class Alliance extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
         'id',
         'name',
@@ -28,7 +30,7 @@ class Alliance extends Model
      */
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::character());
+        return $this->belongsTo(ClassResolver::character(), 'creator_id');
     }
 
     /**
@@ -36,7 +38,7 @@ class Alliance extends Model
      */
     public function creatorCorporation(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::corporation());
+        return $this->belongsTo(ClassResolver::corporation(), 'creator_corporation_id');
     }
 
     /**
@@ -44,7 +46,7 @@ class Alliance extends Model
      */
     public function faction(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::faction());
+        return $this->belongsTo(ClassResolver::faction(), 'faction_id');
     }
 
     /**
@@ -63,9 +65,16 @@ class Alliance extends Model
         return $this->hasMany(ClassResolver::character(), 'alliance_id');
     }
 
+    /**
+     * @return array<string,string>
+     */
     protected function casts(): array
     {
         return [
+            'id' => 'integer',
+            'creator_id' => 'integer',
+            'creator_corporation_id' => 'integer',
+            'faction_id' => 'integer',
             'date_founded' => 'datetime',
         ];
     }

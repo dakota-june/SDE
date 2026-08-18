@@ -13,6 +13,8 @@ class StationOperation extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
         'id',
         'name',
@@ -32,10 +34,28 @@ class StationOperation extends Model
     }
 
     /**
+     * @return HasMany<OperationService,$this>
+     */
+    public function operationServices(): HasMany
+    {
+        return $this->hasMany(ClassResolver::operationService(), 'station_operation_id');
+    }
+
+    /**
      * @return HasMany<Station,$this>
      */
     public function stations(): HasMany
     {
         return $this->hasMany(ClassResolver::station(), 'operation_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+        ];
     }
 }

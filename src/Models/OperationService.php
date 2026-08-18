@@ -28,6 +28,17 @@ class OperationService extends Model
      */
     public function service(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::service());
+        return $this->belongsTo(ClassResolver::service(), 'service_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'station_operation_id' => 'integer',
+            'service_id' => 'integer',
+        ];
     }
 }

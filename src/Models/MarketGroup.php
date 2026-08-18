@@ -13,6 +13,8 @@ class MarketGroup extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
         'id',
         'name',
@@ -35,7 +37,7 @@ class MarketGroup extends Model
      */
     public function icon(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::icon());
+        return $this->belongsTo(ClassResolver::icon(), 'icon_id');
     }
 
     /**
@@ -43,13 +45,27 @@ class MarketGroup extends Model
      */
     public function parent(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::marketGroup());
+        return $this->belongsTo(ClassResolver::marketGroup(), 'parent_id');
     }
 
+    /**
+     * @return HasMany<MarketGroup,$this>
+     */
+    public function children(): HasMany
+    {
+        return $this->hasMany(ClassResolver::marketGroup(), 'parent_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
     protected function casts(): array
     {
         return [
-            'has_types' => 'bool',
+            'id' => 'integer',
+            'icon_id' => 'integer',
+            'parent_id' => 'integer',
+            'has_types' => 'boolean',
         ];
     }
 }

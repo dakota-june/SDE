@@ -12,6 +12,8 @@ class Icon extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
         'id',
         'file',
@@ -48,5 +50,47 @@ class Icon extends Model
     public function metaGroups(): HasMany
     {
         return $this->hasMany(ClassResolver::metaGroup(), 'icon_id');
+    }
+
+    /**
+     * @return HasMany<Category,$this>
+     */
+    public function categories(): HasMany
+    {
+        return $this->hasMany(ClassResolver::category(), 'icon_id');
+    }
+
+    /**
+     * @return HasMany<Group,$this>
+     */
+    public function groups(): HasMany
+    {
+        return $this->hasMany(ClassResolver::group(), 'icon_id');
+    }
+
+    /**
+     * @return HasMany<Effect,$this>
+     */
+    public function effects(): HasMany
+    {
+        return $this->hasMany(ClassResolver::effect(), 'icon_id');
+    }
+
+    /**
+     * @return HasMany<Race,$this>
+     */
+    public function races(): HasMany
+    {
+        return $this->hasMany(ClassResolver::race(), 'icon_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+        ];
     }
 }

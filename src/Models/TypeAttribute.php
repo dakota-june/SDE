@@ -11,7 +11,6 @@ use NicolasKion\SDE\ClassResolver;
 class TypeAttribute extends Model
 {
     protected $fillable = [
-        'id',
         'type_id',
         'attribute_id',
         'value',
@@ -22,7 +21,7 @@ class TypeAttribute extends Model
      */
     public function type(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::type());
+        return $this->belongsTo(ClassResolver::type(), 'type_id');
     }
 
     /**
@@ -30,12 +29,17 @@ class TypeAttribute extends Model
      */
     public function attribute(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::attribute());
+        return $this->belongsTo(ClassResolver::attribute(), 'attribute_id');
     }
 
+    /**
+     * @return array<string,string>
+     */
     protected function casts(): array
     {
         return [
+            'type_id' => 'integer',
+            'attribute_id' => 'integer',
             'value' => 'float',
         ];
     }

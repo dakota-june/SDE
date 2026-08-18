@@ -12,6 +12,8 @@ class Graphic extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
         'id',
         'sof_faction_name',
@@ -27,5 +29,15 @@ class Graphic extends Model
     public function types(): HasMany
     {
         return $this->hasMany(ClassResolver::type(), 'graphic_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+        ];
     }
 }

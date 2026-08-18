@@ -13,7 +13,10 @@ class Celestial extends Model
 {
     public $incrementing = false;
 
+    protected $keyType = 'int';
+
     protected $fillable = [
+        'id',
         'name',
         'solarsystem_id',
         'constellation_id',
@@ -28,7 +31,7 @@ class Celestial extends Model
      */
     public function region(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::region());
+        return $this->belongsTo(ClassResolver::region(), 'region_id');
     }
 
     /**
@@ -36,7 +39,15 @@ class Celestial extends Model
      */
     public function constellation(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::constellation());
+        return $this->belongsTo(ClassResolver::constellation(), 'constellation_id');
+    }
+
+    /**
+     * @return BelongsTo<Solarsystem,$this>
+     */
+    public function solarSystem(): BelongsTo
+    {
+        return $this->belongsTo(ClassResolver::solarsystem(), 'solarsystem_id');
     }
 
     /**
@@ -44,7 +55,7 @@ class Celestial extends Model
      */
     public function type(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::type());
+        return $this->belongsTo(ClassResolver::type(), 'type_id');
     }
 
     /**
@@ -52,7 +63,7 @@ class Celestial extends Model
      */
     public function group(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::group());
+        return $this->belongsTo(ClassResolver::group(), 'group_id');
     }
 
     /**
@@ -60,7 +71,15 @@ class Celestial extends Model
      */
     public function parent(): BelongsTo
     {
-        return $this->belongsTo(ClassResolver::celestial());
+        return $this->belongsTo(ClassResolver::celestial(), 'parent_id');
+    }
+
+    /**
+     * @return HasMany<Celestial,$this>
+     */
+    public function children(): HasMany
+    {
+        return $this->hasMany(ClassResolver::celestial(), 'parent_id');
     }
 
     /**
@@ -69,5 +88,21 @@ class Celestial extends Model
     public function stations(): HasMany
     {
         return $this->hasMany(ClassResolver::station(), 'parent_id');
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+            'solarsystem_id' => 'integer',
+            'constellation_id' => 'integer',
+            'region_id' => 'integer',
+            'parent_id' => 'integer',
+            'type_id' => 'integer',
+            'group_id' => 'integer',
+        ];
     }
 }
