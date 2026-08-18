@@ -91,11 +91,18 @@ class SDEClient
     /**
      * Only retry things that are worth retrying.
      *
-     * Notably not 304, 4xx or a 420 error-limited response: repeating those is
+     * Laravel invokes this with the response's exception, which is null when
+     * the response did not fail — a 2xx, or the 304 we are hoping for.
+     *
+     * Notably not 4xx or a 420 error-limited response: repeating those is
      * exactly the behaviour that gets applications banned.
      */
-    private function shouldRetry(Throwable $exception): bool
+    private function shouldRetry(?Throwable $exception = null, mixed $request = null): bool
     {
+        if ($exception === null) {
+            return false;
+        }
+
         if ($exception instanceof ConnectionException) {
             return true;
         }
