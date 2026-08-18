@@ -16,7 +16,6 @@ use NicolasKion\SDE\Support\JSONL;
 use function array_chunk;
 use function array_column;
 use function count;
-
 use function Laravel\Prompts\spin;
 
 class SeedEffectsCommand extends BaseSeedCommand

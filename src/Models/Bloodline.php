@@ -21,6 +21,7 @@ class Bloodline extends Model
         'description',
         'race_id',
         'ship_type_id',
+        'corporation_id',
         'willpower',
         'perception',
         'charisma',
@@ -45,6 +46,14 @@ class Bloodline extends Model
     }
 
     /**
+     * @return BelongsTo<Corporation,$this>
+     */
+    public function corporation(): BelongsTo
+    {
+        return $this->belongsTo(ClassResolver::corporation(), 'corporation_id');
+    }
+
+    /**
      * @return HasMany<Character,$this>
      */
     public function characters(): HasMany
@@ -61,6 +70,7 @@ class Bloodline extends Model
             'id' => 'integer',
             'race_id' => 'integer',
             'ship_type_id' => 'integer',
+            'corporation_id' => 'integer',
             'willpower' => 'integer',
             'perception' => 'integer',
             'charisma' => 'integer',
